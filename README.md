@@ -1,127 +1,76 @@
 # Schafherde
 
-Python-Beispiele für Steering Behaviors nach Craig Reynolds. Das Projekt zeigt, wie einfache vektorbasierte Regeln zu organisch wirkender Bewegung führen: Suchen, Fliehen, Verfolgen, Ausweichen, Wandern und Begrenzung auf eine Spielfläche.
+*Schafherde* is German for "flock of sheep". This project shows Craig Reynolds' steering behaviors in Python: simple vector rules that add up to lifelike movement, from a single sheep to a whole flock chased by a dog.
 
-## Überblick
+[Deutsche Fassung](README.de.md). The notebook, the comments and the on-screen texts are in German.
 
-Das Repository enthält ein erklärendes Jupyter Notebook und zwei interaktive Pygame-Demos. Die Kernlogik liegt in einem gemeinsamen Python-Modul, sodass die Algorithmen unabhängig von der jeweiligen Visualisierung nachvollziehbar bleiben.
+![Flock and dog](assets/herde.gif)
 
-## Demo
+## Contents
 
-### Suchen und Fliehen
+- `steuerungsverhalten.py`: all steering behaviors, independent of any graphics
+- `Schafherde.ipynb`: notebook with explanations, plots and animations
+- `pygame_herde.py`: flock of 30 sheep, you steer the dog with the mouse
+- `pygame_suchen_fliehen.py`: arrive and flee with one sheep
+- `pygame_verfolgen_ausweichen.py`: pursue, evade, wander and containment
+- `tests/`: small worked examples and edge cases
 
-![Suchen und Fliehen](assets/suchen_fliehen.gif)
+## Behaviors
 
-### Verfolgen und Ausweichen
+| Function | What it does |
+|---|---|
+| `seek` | steer towards a point |
+| `arrive` | like seek, but slow down near the target |
+| `flee` | steer away from a threat within a panic radius |
+| `pursue` | seek the predicted position of a moving target |
+| `evade` | flee from the predicted position of a pursuer |
+| `wander` | random walk of a target on a circle ahead, for smooth turns |
+| `containment` | stay inside an area, based on the predicted position |
+| `separation` | keep a distance from nearby sheep |
+| `alignment` | head in the same direction as nearby sheep |
+| `cohesion` | move towards the center of nearby sheep |
 
-![Verfolgen und Ausweichen](assets/verfolgen_ausweichen.gif)
+All forces are limited, added to the velocity, and the velocity is limited too (mass 1).
 
-## Inhalte
-
-- `Schafherde.ipynb`: Notebook mit Erklärungen, Trajektorienplots und Animationen
-- `steuerungsverhalten.py`: wiederverwendbare Steering-Behavior-Funktionen
-- `pygame_suchen_fliehen.py`: interaktive Demo für Suchen, Ankommen und Fliehen
-- `pygame_verfolgen_ausweichen.py`: interaktive Demo für Verfolgen, Ausweichen, Wandern und Begrenzung
-- `requirements.txt`: Python-Abhängigkeiten
-- `assets/`: Beispielaufnahmen der Pygame-Demos als GIF
-- `LICENSE`: MIT-Lizenz
-
-## Implementierte Verhaltensweisen
-
-- `seek`: Bewegung in Richtung eines Zielpunkts
-- `arrive`: Zielsuche mit Abbremsen in Zielnähe
-- `flee`: Flucht vor einer Bedrohung innerhalb eines Panic-Radius
-- `pursue`: Verfolgung eines bewegten Ziels mit Vorhersage
-- `evade`: Ausweichen vor der vorhergesagten Position eines Verfolgers
-- `wander`: weich variierende Zufallsbewegung ohne abruptes Richtungsrauschen
-- `containment`: Begrenzung auf eine erlaubte Fläche über eine vorhergesagte Zukunftsposition
-
-## Voraussetzungen
-
-- Python 3.11 oder 3.13 empfohlen
-- NumPy
-- Matplotlib
-- Jupyter Notebook oder JupyterLab
-- Pygame
-
-Hinweis: Mit Python 3.14 kann die Installation von `pygame` fehlschlagen, falls noch kein passendes Wheel verfügbar ist. Unter Windows ist deshalb Python 3.11 oder 3.13 die robustere Wahl.
+Differences from the paper: `flee` and `evade` only react within a radius, the prediction time is shortened when the other agent is approaching, and the chase demo adds its own `side_step` so the evader dodges sideways.
 
 ## Installation
+
+Python 3.11 or 3.13 is recommended. On Python 3.14, installing `pygame` may fail if there is no matching wheel yet.
 
 ```bash
 git clone https://github.com/toczler/Schafherde.git
 cd Schafherde
 python -m venv .venv
-```
-
-Windows:
-
-```powershell
-.venv\Scripts\activate
-```
-
-macOS/Linux:
-
-```bash
-source .venv/bin/activate
-```
-
-Abhängigkeiten installieren:
-
-```bash
-python -m pip install --upgrade pip
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Unter Windows kann gezielt eine Python-Version gewählt werden:
-
-```powershell
-py -3.11 -m venv .venv
-```
-
-## Nutzung
-
-Notebook starten:
+## Usage
 
 ```bash
-jupyter notebook Schafherde.ipynb
-```
-
-Suchen/Fliehen-Demo starten:
-
-```bash
+python pygame_herde.py
 python pygame_suchen_fliehen.py
-```
-
-Verfolgen/Ausweichen-Demo starten:
-
-```bash
 python pygame_verfolgen_ausweichen.py
+jupyter notebook Schafherde.ipynb
+python -m unittest discover -s tests
 ```
 
-In beiden Pygame-Demos beendet `Esc` das Programm. In der Suchen/Fliehen-Demo setzt die linke Maustaste ein neues Ziel für das Schaf.
+`Esc` quits every demo.
 
-## Projektstruktur
+- Flock: the mouse leads the dog, keys `1`, `2` and `3` switch separation, alignment and cohesion on and off, `Space` starts a new flock.
+- Arrive and flee: a left click sets a new target for the sheep.
 
-```text
-.
-|-- Schafherde.ipynb
-|-- steuerungsverhalten.py
-|-- pygame_suchen_fliehen.py
-|-- pygame_verfolgen_ausweichen.py
-|-- requirements.txt
-|-- assets/
-|   |-- suchen_fliehen.gif
-|   `-- verfolgen_ausweichen.gif
-|-- .gitignore
-|-- LICENSE
-`-- README.md
-```
+## More demos
 
-## Hintergrund
+![Arrive and flee](assets/suchen_fliehen.gif)
 
-Die Beispiele orientieren sich an Craig Reynolds' Paper [*Steering Behaviors For Autonomous Characters*](https://www.red3d.com/cwr/papers/1999/gdc99steer.pdf) (GDC 1999, [Projektseite](https://www.red3d.com/cwr/steer/)) und verwenden ein einfaches Fahrzeugmodell: Steering-Kräfte werden begrenzt, auf die Geschwindigkeit integriert und anschließend durch eine maximale Geschwindigkeit beschränkt.
+![Pursue and evade](assets/verfolgen_ausweichen.gif)
 
-## Lizenz
+## Reference
 
-Dieses Projekt steht unter der MIT-Lizenz. Siehe `LICENSE`.
+Craig W. Reynolds, *Steering Behaviors For Autonomous Characters*, GDC 1999: [paper (PDF)](https://www.red3d.com/cwr/papers/1999/gdc99steer.pdf), [project page](https://www.red3d.com/cwr/steer/)
+
+## License
+
+MIT, see `LICENSE`.
