@@ -1,23 +1,28 @@
 import sys
 import random
+from collections import deque
 import numpy as np
 import pygame
 
 from steuerungsverhalten import arrive, containment, flee, limit_vec
+from zeichnen import (
+    BG_COLOR,
+    DOG_TRAIL_COLOR,
+    HEAD_COLOR,
+    SHEEP_TRAIL_COLOR,
+    draw_cross,
+    draw_dog,
+    draw_radius,
+    draw_sheep,
+    draw_text,
+    draw_trail,
+    to_int_pair,
+)
 
 WIDTH, HEIGHT = 960, 700
 FPS = 60
 
-BG_COLOR = (24, 110, 40)
-SHEEP_COLOR = (240, 240, 240)
-THREAT_COLOR = (230, 70, 70)
-TARGET_COLOR = (20, 20, 20)
-TRAIL_COLOR_SHEEP = (150, 190, 255)
-TRAIL_COLOR_THREAT = (255, 140, 140)
-PANIC_COLOR = (240, 90, 90)
-
-SHEEP_RADIUS = 8
-THREAT_RADIUS = 10
+TRAIL_LENGTH = 240
 PANIC_RADIUS = 160.0
 
 SHEEP_MAX_SPEED = 200.0
@@ -59,10 +64,6 @@ def random_point() -> np.ndarray:
     )
 
 
-def to_int_pair(v: np.ndarray) -> tuple[int, int]:
-    return int(v[0]), int(v[1])
-
-
 def main() -> None:
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -80,20 +81,25 @@ def main() -> None:
     threat_vel = np.array([np.cos(angle), np.sin(angle)], dtype=float) * THREAT_MAX_SPEED
     threat_target = random_point()
 
-    sheep_trail: list[tuple[int, int]] = []
-    threat_trail: list[tuple[int, int]] = []
-    max_trail = 1400
+    sheep_trail: deque[tuple[int, int]] = deque(maxlen=TRAIL_LENGTH)
+    threat_trail: deque[tuple[int, int]] = deque(maxlen=TRAIL_LENGTH)
     bounds = (0.0, 0.0, float(WIDTH), float(HEIGHT))
 
     running = True
     while running:
-        dt = clock.tick(FPS) / 1000.0
+        # Nach einem Ruckler nicht zu weit springen.
+        dt = min(clock.tick(FPS) / 1000.0, 0.05)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                target = np.array(pygame.mouse.get_pos(), dtype=float)
+                # Näher am Rand hält die Begrenzung das Schaf auf, es käme nie an.
+                target = np.clip(
+                    np.array(event.pos, dtype=float),
+                    CONTAINMENT_MARGIN,
+                    [WIDTH - CONTAINMENT_MARGIN, HEIGHT - CONTAINMENT_MARGIN],
+                )
 
         if np.linalg.norm(threat_pos - threat_target) < THREAT_TARGET_RADIUS:
             threat_target = random_point()
@@ -158,57 +164,24 @@ def main() -> None:
 
         sheep_trail.append(to_int_pair(sheep_pos))
         threat_trail.append(to_int_pair(threat_pos))
-        if len(sheep_trail) > max_trail:
-            sheep_trail.pop(0)
-        if len(threat_trail) > max_trail:
-            threat_trail.pop(0)
 
         screen.fill(BG_COLOR)
+        draw_trail(screen, sheep_trail, SHEEP_TRAIL_COLOR)
+        draw_trail(screen, threat_trail, DOG_TRAIL_COLOR)
+        draw_radius(screen, threat_pos, PANIC_RADIUS)
+        pygame.draw.circle(screen, HEAD_COLOR, to_int_pair(target), int(TARGET_RADIUS), 1)
+        draw_cross(screen, target, HEAD_COLOR)
+        draw_dog(screen, threat_pos, threat_vel)
+        draw_sheep(screen, sheep_pos, sheep_vel)
 
-        if len(sheep_trail) > 1:
-            pygame.draw.lines(screen, TRAIL_COLOR_SHEEP, False, sheep_trail, 2)
-        if len(threat_trail) > 1:
-            pygame.draw.lines(screen, TRAIL_COLOR_THREAT, False, threat_trail, 2)
-
-        pygame.draw.circle(screen, PANIC_COLOR, to_int_pair(threat_pos), int(PANIC_RADIUS), 1)
-        pygame.draw.circle(screen, TARGET_COLOR, to_int_pair(target), int(TARGET_RADIUS), 1)
-        pygame.draw.circle(screen, TARGET_COLOR, to_int_pair(target), 9, 2)
-        pygame.draw.line(
+        draw_text(
             screen,
-            TARGET_COLOR,
-            (int(target[0]) - 7, int(target[1])),
-            (int(target[0]) + 7, int(target[1])),
-            2,
+            font,
+            [
+                "Suchen/Fliehen - Linksklick setzt das Ziel, ESC beendet",
+                f"Schaf: {mode_text:8s}  Tempo {speed:3.0f}   Abstand Hund {dist_to_threat:3.0f}   Abstand Ziel {dist_to_target:3.0f}",
+            ],
         )
-        pygame.draw.line(
-            screen,
-            TARGET_COLOR,
-            (int(target[0]), int(target[1]) - 7),
-            (int(target[0]), int(target[1]) + 7),
-            2,
-        )
-
-        pygame.draw.circle(screen, THREAT_COLOR, to_int_pair(threat_pos), THREAT_RADIUS)
-        pygame.draw.circle(screen, SHEEP_COLOR, to_int_pair(sheep_pos), SHEEP_RADIUS)
-
-        line1 = font.render(
-            "Suchen/Fliehen - LMT setzt Ziel, Ziel springt bei Ankunft weiter, ESC beendet",
-            True,
-            (250, 250, 250),
-        )
-        line2 = font.render(
-            f"Modus: {mode_text}   Distanz Bedrohung: {dist_to_threat:6.1f}   Distanz Ziel: {dist_to_target:6.1f}",
-            True,
-            (250, 250, 250),
-        )
-        line3 = font.render(
-            f"Tempo Schaf: {speed:6.1f} px/s   Tempo Bedrohung: {np.linalg.norm(threat_vel):6.1f} px/s",
-            True,
-            (250, 250, 250),
-        )
-        screen.blit(line1, (16, 14))
-        screen.blit(line2, (16, 40))
-        screen.blit(line3, (16, 66))
 
         pygame.display.flip()
 

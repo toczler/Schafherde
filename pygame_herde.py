@@ -2,18 +2,12 @@ import sys
 import numpy as np
 import pygame
 
-from steuerungsverhalten import HerdParams, arrive, heading, herd_forces, limit_vec, step
+from steuerungsverhalten import HerdParams, arrive, herd_forces, limit_vec, step
+from zeichnen import BG_COLOR, draw_dog, draw_radius, draw_sheep, draw_text
 
 WIDTH, HEIGHT = 960, 700
 FPS = 60
 SHEEP_COUNT = 30
-
-BG_COLOR = (24, 110, 40)
-SHEEP_COLOR = (240, 240, 240)
-HEAD_COLOR = (40, 40, 40)
-DOG_COLOR = (230, 140, 50)
-RADIUS_COLOR = (90, 150, 90)
-INFO_COLOR = (250, 250, 250)
 
 DOG_MAX_SPEED = 240.0
 DOG_MAX_FORCE = 700.0
@@ -31,10 +25,6 @@ def new_herd(rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
     pos = rng.uniform([250, 180], [WIDTH - 250, HEIGHT - 180], (SHEEP_COUNT, 2))
     vel = rng.uniform(-40, 40, (SHEEP_COUNT, 2))
     return pos, vel
-
-
-def to_int_pair(v: np.ndarray) -> tuple[int, int]:
-    return int(v[0]), int(v[1])
 
 
 def main() -> None:
@@ -83,16 +73,13 @@ def main() -> None:
         sheep_pos = np.clip(sheep_pos + sheep_vel * dt, lowest, highest)
 
         screen.fill(BG_COLOR)
-        pygame.draw.circle(screen, RADIUS_COLOR, to_int_pair(dog_pos), int(params.dog_radius), 1)
+        draw_radius(screen, dog_pos, params.dog_radius)
         for x, v in zip(sheep_pos, sheep_vel):
-            pygame.draw.circle(screen, SHEEP_COLOR, to_int_pair(x), 9)
-            pygame.draw.circle(screen, HEAD_COLOR, to_int_pair(x + heading(v) * 9), 4)
-        pygame.draw.circle(screen, DOG_COLOR, to_int_pair(dog_pos), 10)
+            draw_sheep(screen, x, v)
+        draw_dog(screen, dog_pos, dog_vel)
 
         rules = "   ".join(f"{n + 1} {name}: {'an' if getattr(params, weight) else 'aus'}" for n, (_, name, weight) in enumerate(RULES))
-        lines = ["Herde - Maus führt den Hund, Leertaste neue Herde, ESC beendet", rules]
-        for n, text in enumerate(lines):
-            screen.blit(font.render(text, True, INFO_COLOR), (16, 14 + 26 * n))
+        draw_text(screen, font, ["Herde - Maus führt den Hund, Leertaste neue Herde, ESC beendet", rules])
 
         pygame.display.flip()
 

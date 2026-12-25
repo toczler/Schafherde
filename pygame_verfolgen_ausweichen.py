@@ -1,22 +1,28 @@
 import sys
+from collections import deque
 import numpy as np
 import pygame
 
-from steuerungsverhalten import containment, evade, limit_vec, pursue, wander
+from steuerungsverhalten import containment, evade, limit_vec, prediction_time, pursue, wander
+from zeichnen import (
+    BG_COLOR,
+    DOG_COLOR,
+    DOG_TRAIL_COLOR,
+    SHEEP_COLOR,
+    SHEEP_TRAIL_COLOR,
+    draw_cross,
+    draw_dog,
+    draw_radius,
+    draw_sheep,
+    draw_text,
+    draw_trail,
+    to_int_pair,
+)
 
 WIDTH, HEIGHT = 960, 700
 FPS = 60
 
-BG_COLOR = (30, 100, 35)
-PURSUER_COLOR = (250, 165, 35)
-EVADER_COLOR = (90, 225, 120)
-WANDER_COLOR = (110, 170, 250)
-TRAIL_COLOR_P = (255, 200, 140)
-TRAIL_COLOR_E = (170, 255, 185)
-INFO_COLOR = (245, 245, 245)
-
-PURSUER_RADIUS = 10
-EVADER_RADIUS = 8
+TRAIL_LENGTH = 240
 
 PURSUER_MAX_SPEED = 210.0
 PURSUER_MAX_FORCE = 290.0
@@ -70,10 +76,6 @@ def limit_speed(vel: np.ndarray, vmax: float) -> None:
         vel[:] = vel / speed * vmax
 
 
-def to_int_pair(v: np.ndarray) -> tuple[int, int]:
-    return int(v[0]), int(v[1])
-
-
 def main() -> None:
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -89,14 +91,14 @@ def main() -> None:
     wander_angle = 0.0
     wander_target = evader_pos.copy()
 
-    pursuer_trail: list[tuple[int, int]] = []
-    evader_trail: list[tuple[int, int]] = []
-    max_trail = 850
+    pursuer_trail: deque[tuple[int, int]] = deque(maxlen=TRAIL_LENGTH)
+    evader_trail: deque[tuple[int, int]] = deque(maxlen=TRAIL_LENGTH)
 
     bounds = (0.0, 0.0, float(WIDTH), float(HEIGHT))
     running = True
     while running:
-        dt = clock.tick(FPS) / 1000.0
+        # Nach einem Ruckler nicht zu weit springen.
+        dt = min(clock.tick(FPS) / 1000.0, 0.05)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -104,6 +106,13 @@ def main() -> None:
 
         dist_pe = np.linalg.norm(pursuer_pos - evader_pos)
         evade_active = dist_pe <= PANIC_RADIUS
+
+        # Nur für die Anzeige: die Punkte, die pursue und evade vorhersagen.
+        offset = evader_pos - pursuer_pos
+        t_pursue = prediction_time(offset, evader_vel, PURSUER_MAX_SPEED, LOOK_AHEAD_GAIN)
+        t_evade = prediction_time(-offset, pursuer_vel, EVADER_MAX_SPEED, LOOK_AHEAD_GAIN)
+        future_evader = evader_pos + evader_vel * t_pursue
+        future_pursuer = pursuer_pos + pursuer_vel * t_evade
 
         evader_force = evade(
             evader_pos,
@@ -177,37 +186,28 @@ def main() -> None:
 
         evader_trail.append(to_int_pair(evader_pos))
         pursuer_trail.append(to_int_pair(pursuer_pos))
-        if len(evader_trail) > max_trail:
-            evader_trail.pop(0)
-        if len(pursuer_trail) > max_trail:
-            pursuer_trail.pop(0)
 
         screen.fill(BG_COLOR)
+        draw_trail(screen, pursuer_trail, DOG_TRAIL_COLOR)
+        draw_trail(screen, evader_trail, SHEEP_TRAIL_COLOR)
+        draw_radius(screen, pursuer_pos, PANIC_RADIUS)
+        draw_cross(screen, future_evader, DOG_COLOR)
+        if evade_active:
+            draw_cross(screen, future_pursuer, SHEEP_COLOR)
+        else:
+            pygame.draw.circle(screen, SHEEP_COLOR, to_int_pair(wander_target), 5, 1)
+        draw_dog(screen, pursuer_pos, pursuer_vel)
+        draw_sheep(screen, evader_pos, evader_vel)
 
-        pygame.draw.circle(screen, WANDER_COLOR, to_int_pair(wander_target), 6, 1)
-
-        if len(pursuer_trail) > 1:
-            pygame.draw.lines(screen, TRAIL_COLOR_P, False, pursuer_trail, 2)
-        if len(evader_trail) > 1:
-            pygame.draw.lines(screen, TRAIL_COLOR_E, False, evader_trail, 2)
-
-        pygame.draw.circle(screen, PURSUER_COLOR, to_int_pair(pursuer_pos), PURSUER_RADIUS)
-        pygame.draw.circle(screen, EVADER_COLOR, to_int_pair(evader_pos), EVADER_RADIUS)
-
-        line1 = font.render("Verfolgen/Ausweichen - ESC beendet", True, INFO_COLOR)
-        line2 = font.render(
-            f"Verfolger: VERFOLGEN   Fliehender: {'AUSWEICHEN' if evade_active else 'WANDERN'}   Distanz: {dist_pe:6.1f}",
-            True,
-            INFO_COLOR,
+        draw_text(
+            screen,
+            font,
+            [
+                "Verfolgen/Ausweichen - ESC beendet",
+                f"Schaf: {'AUSWEICHEN' if evade_active else 'WANDERN':10s}  Abstand Hund {dist_pe:3.0f}",
+                "Kreuze: orange = dorthin läuft der Hund, weiß = davor flieht das Schaf",
+            ],
         )
-        line3 = font.render(
-            f"Tempo Verfolger: {np.linalg.norm(pursuer_vel):6.1f} px/s   Tempo Fliehender: {np.linalg.norm(evader_vel):6.1f} px/s",
-            True,
-            INFO_COLOR,
-        )
-        screen.blit(line1, (16, 14))
-        screen.blit(line2, (16, 40))
-        screen.blit(line3, (16, 66))
         pygame.display.flip()
 
         keys = pygame.key.get_pressed()

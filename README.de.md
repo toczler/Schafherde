@@ -10,7 +10,8 @@ Steering Behaviors nach Craig Reynolds in Python: einfache Vektorregeln, aus den
 - `Schafherde.ipynb`: Notebook mit Erklärungen, Grafiken und Animationen
 - `pygame_herde.py`: 30 Schafe, die Maus führt den Hund. Tasten `1`, `2`, `3` schalten Abstand, Ausrichtung und Zusammenhalt um, die Leertaste startet eine neue Herde
 - `pygame_suchen_fliehen.py`: Ankommen und Fliehen, ein Linksklick setzt das Ziel
-- `pygame_verfolgen_ausweichen.py`: Verfolgen, Ausweichen, Wandern und Begrenzung
+- `pygame_verfolgen_ausweichen.py`: Verfolgen, Ausweichen, Wandern und Begrenzung. Die Kreuze zeigen die vorhergesagten Positionen
+- `zeichnen.py`: gemeinsames Aussehen der Demos
 - `tests/`: Rechenbeispiele und Grenzfälle
 
 `Esc` beendet jede Demo.

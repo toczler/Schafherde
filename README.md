@@ -13,6 +13,7 @@
 - `pygame_herde.py`: flock of 30 sheep, you steer the dog with the mouse
 - `pygame_suchen_fliehen.py`: arrive and flee with one sheep
 - `pygame_verfolgen_ausweichen.py`: pursue, evade, wander and containment
+- `zeichnen.py`: shared look of the demos
 - `tests/`: small worked examples and edge cases
 
 ## Behaviors
@@ -63,7 +64,15 @@ python -m unittest discover -s tests
 
 ## More demos
 
+### Arrive and flee
+
+The sheep walks to the target and slows down there. When the dog comes closer than the circle, it flees first.
+
 ![Arrive and flee](assets/suchen_fliehen.gif)
+
+### Pursue and evade
+
+Both animals predict each other. The dog runs to the orange cross, where the sheep will be. The sheep flees from the white cross, where the dog will be. While the dog is far away, the sheep wanders towards the small white circle.
 
 ![Pursue and evade](assets/verfolgen_ausweichen.gif)
 
